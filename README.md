@@ -1,150 +1,52 @@
+# MOIM · 모임 일정 · 투표 · 정산 관리 서비스
 
-# "모임 구축해주겠어"
+> 프로그래머스 데브코스 백엔드 2차 프로젝트 · 2026.09 (약 4주) · 백엔드 5인
+> 원본 저장소: [prgrms-be-devcourse/NBE12-14-2-Team02](https://github.com/prgrms-be-devcourse/NBE12-14-2-Team02)
+> 이 프로젝트는 3차에서 Kotlin으로 옮기며 고도화했습니다. 3차 저장소: [NBE12-14-3-Team02](https://github.com/jjjonghyeon/NBE12-14-3-Team02)
+> 이 저장소는 제가 맡은 부분을 정리하려고 포크한 저장소입니다. 코드는 원본과 같습니다.
 
-여러 명이 함께하는 모임에서 흩어지기 쉬운 **일정 조율, 콘텐츠 투표, 지출 및 정산 과정**을 하나의 모임 안에서 관리할 수 있도록 돕는 서비스입니다.
+모임장이 모임을 만들고 초대 코드로 멤버를 모으면, 멤버들은 일정 투표로 날짜를 정하고 콘텐츠 투표(3 · 2 · 1점 집계)로 후보 중 하나를 고릅니다. 지출을 등록하면 멤버별 분담 금액을 계산해 정산합니다. 투표는 마감 시각이 지나면 스케줄러가 자동으로 닫고, 마감과 정산 확정은 알림으로 알려 줍니다.
 
+<br>
 
-[서비스 바로가기](https://nbe-12-14-2-team02.vercel.app)  
-[swagger 문서](https://nbe12-14-2-team02-production.up.railway.app/swagger-ui/index.html#/)  
-[ERD](https://www.erdcloud.com/d/MQ5G84GCBHH3ghK2N)  
+## 기술 스택
 
----
+| 구분 | 사용 기술 |
+|---|---|
+| Backend | Java, Spring Boot, Spring Data JPA, MySQL |
+| Frontend | Next.js |
+| 배포 | Railway (Backend), Vercel (Frontend) |
 
-## 📌 프로젝트 소개
+<br>
 
-모임을 준비할 때는 가능한 날짜를 맞추고, 무엇을 할지 정하고, 모임이 끝난 뒤에는 여러 지출을 다시 정산해야 합니다.
+## 내가 맡은 일
 
-**모임 구축해주겠어**는 이 과정을 하나의 서비스에서 관리합니다.
+- **콘텐츠 투표 API**: 후보 등록, 투표 생성 · 응답 · 마감, 3 · 2 · 1점 집계
+- **마감 스케줄러**: 30초마다 마감 시각이 지난 투표를 자동으로 닫음
+- **알림**: 알림 조회 · 읽음 API
+- **화면**: 콘텐츠 투표 화면(Next.js), 투표 중에는 결과 조회를 막고 표가 없으면 결과 보기를 숨김
+- **규칙**: 후보 수정 · 삭제는 등록한 사람만, 표가 하나도 없을 때만 허용. 같은 투표 안에서 후보 이름 중복 금지
 
-- 후보별 선호도를 반영한 일정 조율
-- 모임원이 함께 참여하는 콘텐츠 결정
-- 지출 참여자를 기준으로 한 통합 정산
-- 초대 링크를 통한 모임 참여
-- 투표 종료 및 정산 완료 알림
+관련 코드: [`ContentPollService`](backend/src/main/java/com/prgms/backend/domain/content/service/ContentPollService.java) · [`ContentVoteService`](backend/src/main/java/com/prgms/backend/domain/content/service/ContentVoteService.java) · [`ContentPollCloseScheduler`](backend/src/main/java/com/prgms/backend/domain/content/service/ContentPollCloseScheduler.java) · [`NotificationService`](backend/src/main/java/com/prgms/backend/domain/notification/service/NotificationService.java)
 
----
-## 🛠 Tech Stack
+<br>
 
-### Backend
+## 해결한 문제
 
-| | Technology |
-| --- | --- |
-| Language | Java 25 |
-| Framework | Spring Boot 4.1.1 |
-| ORM | Spring Data JPA |
-| Security | Spring Security, JWT (JJWT 0.13.0) |
-| Database | MySQL |
-| DB Migration | Flyway |
-| API Docs | SpringDoc OpenAPI / Swagger |
-| Build | Gradle |
+### 모임원 목록 조회의 N+1
 
-### Frontend
+콘텐츠 투표에서 모임원 목록을 가져올 때, 모임원 행만 먼저 조회하고 닉네임이 필요한 순간 모임원마다 사용자를 따로 조회하고 있었습니다. 모임원 조회에 `@EntityGraph(attributePaths = "user")`를 붙여 사용자까지 한 번에 가져오게 바꿨습니다.
 
-| | Technology |
-| --- | --- |
-| Framework | Next.js 16 |
-| UI | React 19 |
-| Language | TypeScript |
-| Styling | Tailwind CSS 4 |
-| Deployment | Vercel |
+관련 코드: [`MeetingMemberRepository`](backend/src/main/java/com/prgms/backend/domain/meeting/repository/MeetingMemberRepository.java)
 
-### Infra & Collaboration
+<br>
 
-| | Technology |
-| --- | --- |
-| Backend Deployment | Railway |
-| Database | MySQL |
-| Local DB | Docker Compose |
+## 회고에서 남긴 문제와 3차에서의 수정
 
----
-## Getting Started
-### Backend
-#### 1. 환경변수 설정
+알림 저장이 투표 마감과 같은 트랜잭션에 있어서, 알림이 실패하면 마감까지 롤백되는 구조였습니다. 2차 회고에 정리해 두고, 3차에서 투표별 트랜잭션과 커밋 후 알림으로 나눠 고쳤습니다. 자세한 내용은 [3차 저장소](https://github.com/jjjonghyeon/NBE12-14-3-Team02)에 있습니다.
 
-`backend/.env.example`을 복사해 `backend/.env`를 만듭니다.
+<br>
 
-```bash
-cd backend
-cp .env.example .env
-```
+## 실행
 
-`.env`에서 MySQL 접속 정보와 `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`을 설정합니다. 두 JWT 시크릿은 서로 다른 랜덤 값으로, 각각 UTF-8 기준 최소 32바이트로 설정합니다.
-
-```env
-SPRING_PROFILES_ACTIVE=local
-MYSQLHOST=localhost
-MYSQLPORT=3306
-MYSQLDATABASE=team02
-MYSQLUSER=team02_user
-MYSQLPASSWORD=your_password
-MYSQL_ROOT_PASSWORD=your_root_password
-JWT_ACCESS_SECRET=your_jwt_access_secret
-JWT_REFRESH_SECRET=your_jwt_refresh_secret
-```
-
-#### 2. 실행 프로필 설정
-프로필을 지정하지 않으면 기본으로 `local` 프로필이 적용됩니다. 운영 환경에서는 배포 환경변수에 `SPRING_PROFILES_ACTIVE=prod`를 추가합니다.
-
-```env
-SPRING_PROFILES_ACTIVE=prod
-```
-
-#### 3. DB 스키마 관리 (Flyway)
-DB 테이블은 처음 실행할 때 Flyway가 빈 DB에 자동으로 생성합니다. 스키마를 변경할 때는 `backend/src/main/resources/db/migration`에 새 버전의 SQL 파일을 추가합니다. 
-
-#### 4. MySQL 실행
-
-```bash
-docker compose up -d
-```
-
-#### 5. 애플리케이션 실행
-
-```bash
-./gradlew bootRun
-```
-
-서버 실행 후 API 문서는 [http://localhost:8080/swagger-ui/index.html](http://localhost:8080/swagger-ui/index.html)에서 확인할 수 있습니다.
-
-
-
-### Frontend
-
-#### 1. 의존성 설치
-
-```bash
-cd frontend
-npm install
-```
-
-#### 2. 환경변수 설정
-
-로컬 프론트 환경변수는 `frontend/.env.local`에 둡니다. 
-
-```env
-# frontend/.env.local
-BACKEND_URL=http://localhost:8080
-```
-
-#### 3. 개발 서버 실행
-
-```bash
-npm run dev
-```
-
-브라우저에서 [http://localhost:3000](http://localhost:3000)을 엽니다.
-
-
----
-
-## Team
-
-**Programmers Backend Devcourse 12기 14회차 · Team 02**
-
-| GitHub |
-| --- |
-| [@sowon11](https://github.com/sowon11) |
-| [@jihoo414-tech](https://github.com/jihoo414-tech) |
-| [@jinni1](https://github.com/jinni1) |
-| [@jjjonghyeon](https://github.com/jjjonghyeon) |
-| [@minj00-kim](https://github.com/minj00-kim) |
+원본 저장소의 실행 방법은 [ORIGINAL_README.md](ORIGINAL_README.md)에 그대로 두었습니다.
